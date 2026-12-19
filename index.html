@@ -1007,7 +1007,7 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
                         const hayS = colsSubir.length > 0 && mediaCrit !== null;
                         if (hayS) {
                             const base = mediaCrit;
-                            mediaCrit = Math.min(100, base + puntosSubir * 10);
+                            mediaCrit = base + puntosSubir * 10;
                             tablesHTML += '<tr class="fila-sum"><td colspan="4">Media de criterios (antes de subir nota)</td><td class="num"><b>' + fmt(base) + '</b></td></tr>\n';
                             if (colsSubir.length > 1) colsSubir.forEach(ix => {
                                 const pv = numVal(stu.cols[ix]);
@@ -1015,12 +1015,14 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
                             });
                         }
                         // Fila de subir nota con, justo al lado, la celda de juegos extra (solo informativa: no entra en la media)
-                        const celdaExtra = colsExtra.length > 0 ? '<td class="num td-extra" title="Solo informativo: no se suma a la media">⭐ Juegos extra: ' + fmt(extrasTotal) + '</td>' : '<td class="num"></td>';
+                        const bonusExtra = (colsExtra.length > 0 && mediaCrit !== null) ? (extrasTotal / 100) : 0;
+                        if (bonusExtra > 0) mediaCrit += bonusExtra;
+                        const celdaExtra = colsExtra.length > 0 ? '<td class="num td-extra" title="Cada 100 puntos extra suman 0,1 a la media de criterios (+1 sobre 100)">⭐ Juegos extra: ' + fmt(extrasTotal) + (bonusExtra > 0 ? ' → +' + fmt(bonusExtra) + ' (' + fmt(bonusExtra / 10).replace('.', ',') + ' en nota)' : '') + '</td>' : '<td class="num"></td>';
                         if (hayS) {
                             const etiqS = colsSubir.length === 1 ? esc(cols[colsSubir[0]].header) + ' · subir nota' : 'TOTAL SUBIR NOTA';
                             tablesHTML += '<tr class="fila-sum"><td colspan="2" style="background-color:' + COLOR_TIPO.S + ';">' + etiqS + '</td><td class="num">' + fmt(puntosSubir) + ' punto/s</td><td class="num"><b>+' + fmt(puntosSubir * 10) + '</b></td>' + celdaExtra + '</tr>\n';
                         } else if (colsExtra.length > 0) {
-                            tablesHTML += '<tr class="fila-sum"><td colspan="4">Juegos extra sumados (solo informativo, no entran en la media)</td>' + celdaExtra + '</tr>\n';
+                            tablesHTML += '<tr class="fila-sum"><td colspan="4">Juegos extra sumados (cada 100 puntos suman 0,1 a la media de criterios)</td>' + celdaExtra + '</tr>\n';
                         }
                         tablesHTML += '<tr class="fila-media-crit"><td colspan="4">MEDIA DE CRITERIOS</td><td class="num" data-label="MEDIA CRITERIOS"><span class="grade-val">' + (mediaCrit === null ? '—' : fmt(mediaCrit)) + '</span></td></tr>\n';
                         tablesHTML += '</tbody></table></div>\n';
