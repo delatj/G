@@ -49,6 +49,7 @@ async function flush(){if(SAVING||PEND===null)return;SAVING=1;const t=PEND;PEND=
 function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 window.Android={load:()=>'',save(t){if(!LOGGED)return false;PEND=t;clearTimeout(TM);st('Guardando…');TM=setTimeout(flush,700);return true},
 saveFile(n,ty,t){dl(n,new Blob([t],{type:ty}))},
+saveFiles(json){JSON.parse(json).forEach((f,i)=>setTimeout(()=>dl(f.n,new Blob([f.x],{type:f.t})),i*600))},
 saveZip(dir,json){const z=new JSZip(),f=JSON.parse(json);for(const n in f)z.file(dir+'/'+n,f[n]);z.generateAsync({type:'blob'}).then(b=>dl(dir+'.zip',b))},
 openFile(){const i=document.createElement('input');i.type='file';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>imported(f.name,r.result);r.readAsText(f)};i.click()},
 savePdf(name,json){const d=JSON.parse(json),W=window.open('','_blank');if(!W)return toast('Permite las ventanas emergentes para exportar');
@@ -93,7 +94,7 @@ function horario(){const sc=D.sched[D.y]||{};$('main').innerHTML='<table class="
 function slot(c,r){const sc=D.sched[D.y]=D.sched[D.y]||{},k=c+'-'+r,e=sc[k]||{};
 modal(`<h3>${DAYS[c]}, ${HOURS[r][1]} a ${HOURS[r][2]}</h3><select id="s" style="width:100%"><option value="">Sin grupo</option>${D.groups.filter(g=>g.year==D.y).map(g=>`<option value="${g.id}" ${g.id==e.g?'selected':''}>${g.icon} ${esc(g.name)}</option>`).join('')}</select><p>Texto libre (puede ir con o sin grupo):</p><div class="row" style="justify-content:flex-start">${['Guardia','RD','PAO','Reunión','Tutoría'].map(x=>`<button onclick="$('t').value='${x}'">${x}</button>`).join('')}</div><input id="t" placeholder="Escribe lo que quieras…" value="${esc(e.t||'')}">`,
 [['Vaciar',()=>{delete sc[k];done()}],['Guardar',()=>{const g=$('s').value,t=$('t').value.trim();if(g||t)sc[k]={g,t};else delete sc[k];done()}]])}
-function menu(){const o=[['⚙ Cursos',years],['✏️ Editar grupo',editGroup],['👥 Añadir alumnos',addStu],['↕ Ordenar alumnos',sortStu],['↔ Ancho y letra de columnas',widths],['👁 Mostrar u ocultar columnas',cols],['📄 Exportar PDF',pdf],['🌐 Notas para alumnos (HTML)',notasAlumnos],['💾 Crear copia',backup],['📥 Importar grupo',importar],['♻ Restaurar copia',importar]];
+function menu(){const o=[['⚙ Cursos',years],['✏️ Editar grupo',editGroup],['👥 Añadir alumnos',addStu],['↕ Ordenar alumnos',sortStu],['↔ Ancho y letra de columnas',widths],['👁 Mostrar u ocultar columnas',cols],['📄 Exportar PDF',pdf],['🌐 Notas alumnos + Nota final (2 HTML)',notasAlumnos],['💾 Crear copia',backup],['📥 Importar grupo',importar],['♻ Restaurar copia',importar]];
 modal('<h3>Opciones</h3><div id="op"></div>',[]);o.forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='display:block;width:100%;text-align:left;margin-top:6px;padding:12px';b.onclick=()=>{close_();f()};$('op').appendChild(b)})}
 function gmenu(){modal('<h3>Grupos</h3><div id="op"></div>',[]);
 const o=D.groups.map((g,i)=>[g.year==D.y?g.icon+' '+g.name:null,()=>{V=0;D.g=i;save();draw()}]).filter(x=>x[0]).concat([['🗓 Horario',()=>{V=1;draw()}],['+ Grupo',newGroup]]);
@@ -171,7 +172,8 @@ const d={title:g.name+' · '+en[E]+' · Curso '+D.y,cols:c.map(k=>({t:k.title,d:
 if(window.Android)Android.savePdf((g.name+'_'+evn(E)).replace(/[^\wáéíóúñ-]+/gi,'_')+'.pdf',JSON.stringify(d));else toast('Exportación disponible en la app')}
 async function notasAlumnos(){const f=[];D.groups.filter(g=>g.year==D.y).forEach(g=>{if(g.cols[E]&&g.cols[E].length&&g.stu.length)f.push({name:g.name+'.csv',text:toCsv(g,E)})});
 if(!f.length)return toast('No hay grupos con columnas en esta evaluación');
-try{const html=await genNotas(f);if(window.Android)Android.saveFile('Notas_Alumnos.html','text/html',html);else toast('Disponible en la app')}catch(e){toast('No se pudo generar el archivo')}}
+try{const pub=await genNotas(f,true),priv=await genNotas(f,false);
+if(window.Android)Android.saveFiles(JSON.stringify([{n:'Notas_Alumnos.html',t:'text/html',x:pub},{n:'Nota_final.html',t:'text/html',x:priv}]));else toast('Disponible en la app')}catch(e){toast('No se pudo generar el archivo')}}
 function backup(){if(window.Android)Android.saveFile('cuaderno_copia_'+new Date().toLocaleDateString('sv')+'.json','application/json',JSON.stringify(D))}
 function importar(){if(window.Android)Android.openFile()}
 function imported(name,t){try{
@@ -814,7 +816,7 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
         infAbrirImpresion(Array.prototype.slice.call(infQ('inf-out').querySelectorAll('.informe')));
     }
 `;
-        async function generarYDescargar(files) {
+        async function generarYDescargar(files, publico) {
             let tabsHTML = "";
             let tablesHTML = "";
             let statsAll = [];
@@ -947,6 +949,7 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
                 parsedStudents.forEach((stu, sIndex) => {
                     let encodedName = btoa(unescape(encodeURIComponent(stu.realName)));
                     let encodedSearch = btoa(unescape(encodeURIComponent(stu.realName.toLowerCase())));
+                    if (publico) { encodedName = ''; encodedSearch = ''; }
 
                     tablesHTML += '<div class="student-card" data-name="' + encodedName + '" data-search="' + encodedSearch + '">\n';
 
@@ -1057,13 +1060,13 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
             }
 
             const statsJSON = JSON.stringify(statsAll).replace(/</g, '\u003c');
-            const infJSON = JSON.stringify(infAll).replace(/</g, '\u003c');
+            const infJSON = JSON.stringify(publico ? [] : infAll).replace(/</g, '\u003c');
             const finalHTML = `<!DOCTYPE html>
 <html lang="es">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Consulta de Notas</title>
+<title>${publico ? "Consulta de Notas" : "Nota final - PRIVADO"}</title>
 <style>
   body { font-family: 'Segoe UI', sans-serif; padding: 20px; background-color: #f4f7f6; margin: 0; }
   .container { background-color: white; padding: 30px 20px; border-radius: 10px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); text-align: center; max-width: 1150px; margin: 0 auto; }
@@ -1191,10 +1194,10 @@ ${INFORME_CSS}
 </style>
 </head>
 <body>
-
+${publico ? "<style>#navTools{display:none !important}</style>" : "<div style=\"background:#b02a37;color:#fff;text-align:center;padding:8px;font-weight:bold\">🔒 ARCHIVO PRIVADO con nombres de alumnos: no lo subas a internet</div>"}
   <div id="vista-notas">
       <div class="container">
-        <h2>Consulta de <span class="secret-trigger" onclick="abrirPrenotas()" title="Acceso a profesor">Notas</span></h2>
+        <h2>Consulta de <span class="secret-trigger"${publico ? "" : " onclick=\"abrirPrenotas()\" title=\"Acceso a profesor\""}>Notas</span></h2>
         <div class="disclaimer">💡 <b>Aviso:</b> Las notas mostradas son informativas. No todas las notas valen lo mismo, dependen del criterio al que estén asociadas. Las tareas no entregadas cuentan como 0.</div>
         
         <div class="tabs">${tabsHTML}</div>
@@ -1445,6 +1448,7 @@ ${INFORME_HTML}
         const f1 = x => (Math.round(x * 10) / 10).toString();
         const valDe = (a, k) => { const v = (k === 'media') ? a.media : a.notas[k]; return (v === null || v === undefined) ? null : v; };
         const columnas = ['media'].concat(cl.criterios);
+        var hayNombres = cl.alumnos.some(function (a) { return !!a.n; });
 
         const maxCol = {};
         columnas.forEach(k => {
@@ -1453,13 +1457,13 @@ ${INFORME_HTML}
             maxCol[k] = m;
         });
 
-        let h = '<div class="stats-scroll"><table class="t-stats"><thead><tr><th>Nº</th><th>Código</th><th>Alumno</th>';
+        let h = '<div class="stats-scroll"><table class="t-stats"><thead><tr><th>Nº</th><th>Código</th>' + (hayNombres ? '<th>Alumno</th>' : '') + '';
         columnas.forEach(k => {
             h += '<th' + (k === crit ? ' class="sel"' : '') + '>' + (k === 'media' ? 'Media de criterios' : 'Criterio ' + limpia(k)) + '</th>';
         });
         h += '</tr></thead><tbody>';
         cl.alumnos.forEach((a, i) => {
-            h += '<tr><td>' + (i + 1) + '</td><td class="cod">' + limpia(a.c) + '</td>'; h += '<td style="text-align:left">' + limpia(nombreDe(a)) + '</td>';
+            h += '<tr><td>' + (i + 1) + '</td><td class="cod">' + limpia(a.c) + '</td>'; if (hayNombres) h += '<td style="text-align:left">' + limpia(nombreDe(a)) + '</td>';
             columnas.forEach(k => {
                 const v = valDe(a, k);
                 if (v === null) { h += '<td><span class="vacio">—</span></td>'; return; }
