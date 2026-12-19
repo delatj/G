@@ -1,4 +1,4 @@
-<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><style>
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="robots" content="noindex"><title>Cuaderno del Profesor</title><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no"><style>
 *{box-sizing:border-box;margin:0;padding:0;font-family:Roboto Condensed,sans-serif-condensed,sans-serif}
 body{display:flex;flex-direction:column;height:100vh;background:#263238;color:#fff}
 header{background:#5f7d8b;padding:10px 14px;display:flex;align-items:center;gap:8px}header h1{font-size:20px;flex:1;font-weight:500}
@@ -26,16 +26,45 @@ table.h{width:100%;table-layout:fixed}.h th,.h td{min-width:0;max-width:none;wid
 .h th{background:#9e9e9e}.h .r td{background:#fff3c4}.h i{font-style:normal;font-size:calc(22px*var(--z));display:block}
 .ic button{font-size:24px;background:#eee}.ic .on{outline:3px solid #000}
 .cm{position:relative}.cm::after{content:'';position:absolute;top:0;right:0;border:7px solid transparent;border-top-color:#d32f2f;border-right-color:#d32f2f}small{display:block;font-size:.75em;font-weight:normal}
+#login{position:fixed;inset:0;background:#263238;z-index:50;display:flex;align-items:center;justify-content:center}#login div{background:#37474f;padding:24px;border-radius:12px;width:320px}#login input{color:#000}
 </style></head><body>
-<header><h1>Cuaderno</h1><button onclick="zoom(-1)">A−</button><button onclick="zoom(1)">A+</button><button onclick="save(1)">Guardar</button><button onclick="csv()">CSV (ZIP)</button></header>
+<header><h1>Cuaderno <small id="st" style="display:inline;font-size:13px"></small></h1><button onclick="zoom(-1)">A−</button><button onclick="zoom(1)">A+</button><button onclick="save(1)">Guardar</button><button onclick="csv()">CSV (ZIP)</button></header>
 <nav id="years"></nav><nav id="tabs"></nav>
 <div class="bar"><select id="ev" onchange="E=+this.value;draw()"><option value="0">1Eva</option><option value="1">2Eva</option><option value="2">3Eva</option><option value="3">Ordinaria</option></select>
 <button class="col" onclick="addCol()">+ Columna</button><button class="col" onclick="newCol()">+ Otra</button><button style="margin-left:auto" onclick="menu()">☰ Más</button></div>
+<div id="login"><div><h2>Cuaderno del Profesor</h2><input id="pw" type="password" placeholder="Contraseña" onkeydown="if(event.key=='Enter')login()"><button onclick="login()" style="width:100%">Entrar</button><p id="lm" style="margin-top:10px"></p></div></div>
 <main id="main"></main><div id="m"><div id="box"></div></div><div id="t"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+const API='https://script.google.com/macros/library/d/1f7crf3nvBhe3BYziiTCtH8LLcpuOA-awDZ9PWjpCBUTQS0uFNJcYQVAg/1';
+let PW='',VER='0',LOGGED=0,TM,SAVING=0,PEND=null;
+const st=t=>{const e=document.getElementById('st');if(e)e.textContent=t};
+async function call(o){const r=await fetch(API,{method:'POST',body:JSON.stringify(Object.assign({p:PW},o))});return r.json()}
+async function login(auto){PW=auto===true?sessionStorage.getItem('pw'):document.getElementById('pw').value;const m=document.getElementById('lm');m.textContent='Entrando…';
+ try{const r=await call({a:'load'});if(!r.ok){m.textContent='Contraseña incorrecta';return}VER=r.ver;D=r.data?JSON.parse(r.data):{groups:[],g:0};D.groups=D.groups||[];LOGGED=1;sessionStorage.setItem('pw',PW);document.getElementById('login').style.display='none';fix();draw()}
+ catch(e){m.textContent='No se pudo conectar con la hoja de Google'}}
+async function flush(){if(SAVING||PEND===null)return;SAVING=1;const t=PEND;PEND=null;st('Guardando…');
+ try{const r=await call({a:'save',data:t,base:VER});if(r.ok){VER=r.ver;st('☁ Guardado')}else if(r.conflict){st('⚠ Recarga');alert('Los datos se han modificado desde otro equipo. Recarga la página para no perder cambios.')}else st('⚠ Error')}catch(e){PEND=PEND||t;st('⚠ Sin conexión')}
+ SAVING=0;if(PEND!==null)setTimeout(flush,2000)}
+function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+window.Android={load:()=>'',save(t){if(!LOGGED)return false;PEND=t;clearTimeout(TM);st('Guardando…');TM=setTimeout(flush,700);return true},
+saveFile(n,ty,t){dl(n,new Blob([t],{type:ty}))},
+saveZip(dir,json){const z=new JSZip(),f=JSON.parse(json);for(const n in f)z.file(dir+'/'+n,f[n]);z.generateAsync({type:'blob'}).then(b=>dl(dir+'.zip',b))},
+openFile(){const i=document.createElement('input');i.type='file';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>imported(f.name,r.result);r.readAsText(f)};i.click()},
+savePdf(name,json){const d=JSON.parse(json),W=window.open('','_blank');if(!W)return toast('Permite las ventanas emergentes para exportar');
+ const per=14,esc2=x=>String(x).replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c]));let h='';
+ for(let c0=0;c0<Math.max(d.cols.length,1);c0+=per){const cs=d.cols.slice(c0,c0+per);
+  h+='<h3>'+esc2(d.title)+'</h3><table><thead><tr><th class="n">Alumno</th>'+cs.map(k=>`<th style="border-bottom:5px solid ${k.c}">${esc2(k.t)}${k.d?'<small>'+k.d+'</small>':''}</th>`).join('')+'</tr></thead><tbody>'+
+  d.rows.map((r,i)=>`<tr><td class="n">${esc2(r.n)}</td>`+cs.map((k,j)=>{const v=r.v[c0+j];return `<td style="background:${k.c}"><span class="${i%2?'a':'b'}">${v=='positivo'?'<b style="color:#1b8a3a;font-size:16px">☺</b>':v=='negativo'?'<b style="color:#d32f2f;font-size:16px">☹</b>':esc2(v)}</span></td>`}).join('')+'</tr>').join('')+'</tbody></table><div style="page-break-after:always"></div>'}
+ W.document.write('<html><head><meta charset="utf-8"><title>'+name.replace('.pdf','')+'</title><style>@page{size:A4 landscape;margin:10mm}body{font-family:sans-serif;font-size:11px;-webkit-print-color-adjust:exact;print-color-adjust:exact}table{border-collapse:collapse;width:100%}th,td{border:1px solid #888;padding:3px;text-align:center}th{background:#e0e0e0;font-size:10px}small{display:block;font-weight:normal}.n{text-align:left;width:170px}tr:nth-child(odd) td:not(.n){filter:brightness(1.1)}thead{display:table-header-group}tr{page-break-inside:avoid}</style></head><body>'+h+'</body></html>');W.document.close();setTimeout(()=>W.print(),400)}};
+addEventListener('beforeunload',e=>{if(PEND!==null||SAVING){e.preventDefault();e.returnValue=''}});
+document.addEventListener('visibilitychange',()=>{if(document.hidden){clearTimeout(TM);flush()}});
+addEventListener('load',()=>{if(sessionStorage.getItem('pw'))login(true)});
+</script>
 <script>
 const COL=['#ffb340','#aaffaa','#d183d8','#81d4fa','#fff176','#ff8a80','#80cbc4','#ffffff'];
 let D={groups:[],g:0},E=0;
-try{const t=(window.Android&&Android.load())||localStorage.getItem('cuaderno');D=JSON.parse(t)||D}catch(e){}
+try{const t=(window.Android&&Android.load())||null;D=JSON.parse(t)||D}catch(e){}
 const face=p=>`<svg width="36" height="36" viewBox="0 0 36 36"><circle cx="18" cy="18" r="17" fill="${p?'#1b8a3a':'#d32f2f'}"/><circle cx="12" cy="14" r="2.8" fill="#fff"/><circle cx="24" cy="14" r="2.8" fill="#fff"/><path d="${p?'M10 22q8 9 16 0':'M10 27q8-9 16 0'}" stroke="#fff" stroke-width="3" fill="none"/></svg>`;
 const show=v=>v=='positivo'?face(1):v=='negativo'?face(0):esc(v??'-');
 function fix(){D.years=D.years||['2026/2027'];D.y=D.y||D.years[0];D.off=D.off||[];D.sched=D.sched||{};D.z=D.z||1;D.groups.forEach(g=>{while(g.cols.length<4)g.cols.push([]);g.year=g.year||D.years[0];g.id=g.id||uid();g.icon=g.icon||ICONS[0]});zoom(0);if(!G())pick()}
@@ -50,7 +79,7 @@ function val(g,s,k){if(k.sum){let t=0,n=0;g.cols[E].forEach(c=>{const v=s.v[c.id
 if(!k.w)return s.v[k.id]??'';let t=0,p=0;g.cols[E].forEach(c=>{const f=k.w[c.id];if(!f)return;const v=val(g,s,c);const n=v===''||/tivo$/.test(v)?null:+v;
 if(n===null&&!k.zero)return;t+=(n||0)/f.max*10*f.p;p+=f.p});return p?String(Math.round(t/p*100)/100):''}
 function toast(x){$('t').textContent=x;$('t').style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>$('t').style.display='none',2000)}
-function save(msg){const t=JSON.stringify(D);let ok=true;try{localStorage.setItem('cuaderno',t)}catch(e){ok=false}
+function save(msg){const t=JSON.stringify(D);let ok=true;try{0}catch(e){ok=false}
 if(window.Android)ok=Android.save(t);if(!ok)toast('No se ha podido guardar');else if(msg)toast('Datos guardados')}
 function close_(){$('m').style.display='none'}
 function modal(html,btns){$('box').innerHTML=html+'<div class="row"></div>';btns.concat([['Cancelar',close_]]).forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.onclick=f;$('box').lastChild.appendChild(b)});$('m').style.display='flex'}
