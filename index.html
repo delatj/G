@@ -29,7 +29,7 @@ table.h{width:100%;table-layout:fixed}.h th,.h td{min-width:0;max-width:none;wid
 #login{position:fixed;inset:0;background:#263238;z-index:50;display:flex;align-items:center;justify-content:center}#login div{background:#37474f;padding:24px;border-radius:12px;width:320px}#login input{color:#000}
 </style></head><body>
 <header><h1>Cuaderno <small id="st" style="display:inline;font-size:13px"></small></h1><button onclick="zoom(-1)">A−</button><button onclick="zoom(1)">A+</button><button onclick="save(1)">Guardar</button><button onclick="csv()">CSV (ZIP)</button></header>
-<nav id="years"></nav><nav id="tabs"></nav>
+<nav id="years"></nav>
 <div class="bar"><select id="ev" onchange="E=+this.value;draw()"><option value="0">1Eva</option><option value="1">2Eva</option><option value="2">3Eva</option><option value="3">Ordinaria</option></select>
 <button class="col" onclick="addCol()">+ Columna</button><button class="col" onclick="newCol()">+ Otra</button><button style="margin-left:auto" onclick="menu()">☰ Más</button></div>
 <div id="login"><div><h2>Cuaderno del Profesor</h2><input id="pw" type="password" placeholder="Contraseña" onkeydown="if(event.key=='Enter')login()"><button onclick="login()" style="width:100%">Entrar</button><p id="lm" style="margin-top:10px"></p></div></div>
@@ -100,7 +100,7 @@ const o=D.groups.map((g,i)=>[g.year==D.y?g.icon+' '+g.name:null,()=>{V=0;D.g=i;s
 o.forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='display:block;width:100%;text-align:left;margin-top:6px;padding:12px';b.onclick=()=>{close_();f()};$('op').appendChild(b)})}
 function draw(){
 $('years').innerHTML=D.years.filter(y=>!D.off.includes(y)||y==D.y).map(y=>`<button class="${y==D.y?'on':''}" onclick="setYear('${esc(y)}')">${esc(y)}</button>`).join('');
-{const cg=D.groups[D.g];$('tabs').innerHTML=`<button class="on" style="font-size:17px" onclick="gmenu()">${V?'🗓 Horario':cg&&cg.year==D.y?cg.icon+' '+esc(cg.name):'Grupos'} ▾</button>`}
+{const cg=D.groups[D.g];$('years').innerHTML+=`<button class="on" style="background:#00796b;color:#fff;font-size:16px" onclick="gmenu()">${V?'🗓 Horario':cg&&cg.year==D.y?cg.icon+' '+esc(cg.name):'Grupos'} ▾</button>`}
 document.querySelectorAll('#ev,.col').forEach(b=>b.style.display=V?'none':'');if(V)return horario();
 const g=G();if(!g){$('main').innerHTML='<p class="empty">Pulsa «+ Grupo» para crear una clase en este curso.</p>';return}
 const c=g.cols[E].map((k,i)=>[k,i]).filter(x=>!x[0].hidden);
@@ -127,11 +127,16 @@ function suma(i){const c=G().cols[E],k=i>=0?c[i]:null,src=c.filter(x=>!x.w&&!x.s
 modal(`<h3>Columna de suma</h3><input id="t" placeholder="Título" value="${esc(k?k.title:'Suma')}">`+src.map((x,n)=>`<label style="display:block;padding:8px 0"><input type="checkbox" id="s${n}" style="width:auto;margin:0 8px 0 0" ${k&&k.sum.includes(x.id)?'checked':''}>${esc(x.title)}</label>`).join(''),
 [['Guardar suma',()=>{const sum=src.filter((x,n)=>$('s'+n).checked).map(x=>x.id);if(!sum.length)return toast('Marca alguna columna');
 const o={title:$('t').value.trim()||'Suma',sum};if(k)Object.assign(k,o);else c.push({id:uid(),color:'#fff176',...o});done()}]])}
+function dup(i){const c=G().cols[E],k=c[i];
+if(k.w||k.sum){cp(i,0);return}
+modal(`<h3>Duplicar «${esc(k.title)}»</h3>`,[['Sin notas',()=>cp(i,0)],['Con notas',()=>cp(i,1)]])}
+function cp(i,notes){const g=G(),c=g.cols[E],k=c[i],n=JSON.parse(JSON.stringify(k));n.id=uid();n.title=k.title+' (copia)';n.hidden=false;c.splice(i+1,0,n);
+if(notes)g.stu.forEach(s=>{if(s.v[k.id]!==undefined)s.v[n.id]=s.v[k.id];if(s.cm&&s.cm[k.id])s.cm[n.id]=s.cm[k.id]});done();toast('Columna duplicada'+(notes?' con notas':''))}
 function addCol(i,type){if(!G())return newGroup();const c=G().cols[E],k=c[i];let color=k?k.color:COL[c.length%COL.length];
 const b=[['Guardar',()=>{const t=$('a').value.trim();if(!t)return toast('Escribe un título');const date=$('dt')?$('dt').value:'';if(k){k.title=t;k.color=color;k.date=date}else c.push({id:uid(),title:t,color,type,date});done()}]];
 if(k&&(k.w||k.sum))b.splice(0,1,['Cambiar cálculo',()=>k.w?media(i):suma(i)],['Guardar',()=>{k.title=$('a').value.trim()||k.title;k.color=color;done()}]);
 const mv=d=>{const j=i+d;if(j<0||j>=c.length)return;[c[i],c[j]]=[c[j],c[i]];done()};
-if(k)b.unshift(['Ocultar',()=>{k.hidden=true;done()}],['◀ Mover',()=>mv(-1)],['Mover ▶',()=>mv(1)],['Borrar',()=>sure('¿Borrar la columna '+k.title+' y sus notas?',()=>c.splice(i,1))]);
+if(k)b.unshift(['Duplicar',()=>dup(i)],['Ocultar',()=>{k.hidden=true;done()}],['◀ Mover',()=>mv(-1)],['Mover ▶',()=>mv(1)],['Borrar',()=>sure('¿Borrar la columna '+k.title+' y sus notas?',()=>c.splice(i,1))]);
 modal(`<h3>${k?'Editar':'Nueva'} columna</h3><input id="a" placeholder="Título" value="${esc(k?k.title:'')}"><label>Fecha (subtítulo)</label><input type="date" id="dt" value="${k&&k.date||''}"><div class="sw">${COL.map(x=>`<i data-c="${x}" class="${x==color?'on':''}" style="background:${x};border:1px solid #777"></i>`).join('')}</div>`,b);
 document.querySelectorAll('.sw i').forEach(e=>e.onclick=()=>{color=e.dataset.c;document.querySelectorAll('.sw i').forEach(o=>o.className=o==e?'on':'')})}
 let LP=0,LT;function lp(r,i,ic){if(!ic)return;LT=setTimeout(()=>{LP=1;com(r,i)},550)}function lpx(){clearTimeout(LT)}
