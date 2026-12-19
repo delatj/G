@@ -156,7 +156,7 @@ $('a').onkeydown=e=>{if(e.key=='Enter'&&read())next()};setTimeout(()=>{$('a').fo
 function sortStu(){if(!G())return;const by=n=>{const key=s=>{const p=s.name.split(',');return n&&p[1]?p[1].trim()+' '+p[0]:s.name};G().stu.sort((x,y)=>key(x).localeCompare(key(y),'es'));done()};
 modal('<h3>Ordenar alumnos</h3><p>Escribe los nombres como «Apellidos, Nombre».</p>',[['Por apellidos',()=>by(0)],['Por nombre',()=>by(1)]])}
 const field=x=>{x=String(x);return /[;"\r\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
-const evn=e=>e>2?'Ord':(e+1)+'Eva';
+const evn=e=>e>2?'Ord':(e+1);
 function toCsv(g,e=E){const c=g.cols[e],o=E;E=e;const r=[['Estudiante',...c.map(k=>k.title)],...g.stu.map(s=>[s.name,...c.map(k=>val(g,s,k)),''])].map(r=>r.map(field).join(';')).join('\n')+'\n';E=o;return r}
 function parse(t){const R=[[]];let f='',q=false;t=t.replace(/^\ufeff/,'').replace(/\r/g,'');
 for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"'&&f==='')q=true;else if(c==';'){R[R.length-1].push(f);f=''}else if(c=='\n'){R[R.length-1].push(f);f='';R.push([])}else f+=c}
