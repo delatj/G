@@ -49,6 +49,7 @@ async function flush(){if(SAVING||PEND===null)return;SAVING=1;const t=PEND;PEND=
 function dl(name,blob){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 window.Android={load:()=>'',save(t){if(!LOGGED)return false;PEND=t;clearTimeout(TM);st('Guardando…');TM=setTimeout(flush,700);return true},
 saveFile(n,ty,t){dl(n,new Blob([t],{type:ty}))},
+sendMail(to,s,b){location.href='mailto:'+to+'?subject='+encodeURIComponent(s)+'&body='+encodeURIComponent(b)},
 saveFiles(json){JSON.parse(json).forEach((f,i)=>setTimeout(()=>dl(f.n,new Blob([f.x],{type:f.t})),i*600))},
 saveZip(dir,json){const z=new JSZip(),f=JSON.parse(json);for(const n in f)z.file(dir+'/'+n,f[n]);z.generateAsync({type:'blob'}).then(b=>dl(dir+'.zip',b))},
 openFile(){const i=document.createElement('input');i.type='file';i.onchange=()=>{const f=i.files[0];if(!f)return;const r=new FileReader();r.onload=()=>imported(f.name,r.result);r.readAsText(f)};i.click()},
@@ -90,23 +91,37 @@ function css(){const r=document.documentElement;if(!r)return;const z=D.z||1,t=r.
 function widths(){modal(`<h3>Ancho y letra de columnas</h3><p>Columna de nombres</p><input type="range" id="w1" min="100" max="320" value="${D.nw||170}"><p>Columnas de notas</p><input type="range" id="w2" min="60" max="180" value="${D.cw||92}"><p>Letra del título de las columnas</p><input type="range" id="w3" min="10" max="30" value="${D.tf||15}">`,[['Restablecer',()=>{delete D.nw;delete D.cw;delete D.tf;css();done()}],['Listo',()=>{save();close_()}]]);
 $('w1').oninput=function(){D.nw=+this.value;css()};$('w2').oninput=function(){D.cw=+this.value;css()};$('w3').oninput=function(){D.tf=+this.value;css()};$('w1').onchange=$('w2').onchange=$('w3').onchange=()=>save()}
 function zoom(d){const L=[1,1.2,1.4];D.z=L[Math.max(0,Math.min(2,L.indexOf(D.z||1)+d))];css();if(d){save();toast(['Letra pequeña','Letra grande','Letra extra grande'][L.indexOf(D.z)])}}
-function horario(){const sc=D.sched[D.y]||{};$('main').innerHTML='<table class="h"><thead><tr><th>Hora</th>'+DAYS.map(d=>`<th>${d}</th>`).join('')+'</tr></thead><tbody>'+HOURS.map((h,r)=>`<tr class="${h[0]=='Recreo'?'r':''}"><td><b>${h[0]}</b><br>${h[1]}<br>${h[2]}</td>`+DAYS.map((d,c)=>{const e=sc[c+'-'+r]||{},g=D.groups.find(x=>x.id==e.g);return `<td onclick="slot(${c},${r})">${g?`<i>${g.icon}</i>${esc(g.name)}`:''}${e.t?'<div>'+esc(e.t)+'</div>':''}</td>`}).join('')+'</tr>').join('')+'</tbody></table>'}
+function horario(){const sc=D.sched[D.y]||{};$('main').innerHTML='<table class="h"><thead><tr><th>Hora</th>'+DAYS.map(d=>`<th>${d}</th>`).join('')+'</tr></thead><tbody>'+HOURS.map((h,r)=>`<tr class="${h[0]=='Recreo'?'r':''}"><td><b>${h[0]}</b><br>${h[1]}<br>${h[2]}</td>`+DAYS.map((d,c)=>{const e=sc[c+'-'+r]||{},g=D.groups.find(x=>x.id==e.g);return `<td onclick="slot(${c},${r})">${g?`<i>${g.icon}</i>${esc(g.name)}`:''}${e.t?'<div>'+esc(e.t)+'</div>':''}${e.l?'<div>📍 '+esc(e.l)+'</div>':''}</td>`}).join('')+'</tr>').join('')+'</tbody></table>'}
 function slot(c,r){const sc=D.sched[D.y]=D.sched[D.y]||{},k=c+'-'+r,e=sc[k]||{};
-modal(`<h3>${DAYS[c]}, ${HOURS[r][1]} a ${HOURS[r][2]}</h3><select id="s" style="width:100%"><option value="">Sin grupo</option>${D.groups.filter(g=>g.year==D.y).map(g=>`<option value="${g.id}" ${g.id==e.g?'selected':''}>${g.icon} ${esc(g.name)}</option>`).join('')}</select><p>Texto libre (puede ir con o sin grupo):</p><div class="row" style="justify-content:flex-start">${['Guardia','RD','PAO','Reunión','Tutoría'].map(x=>`<button onclick="$('t').value='${x}'">${x}</button>`).join('')}</div><input id="t" placeholder="Escribe lo que quieras…" value="${esc(e.t||'')}">`,
-[['Vaciar',()=>{delete sc[k];done()}],['Guardar',()=>{const g=$('s').value,t=$('t').value.trim();if(g||t)sc[k]={g,t};else delete sc[k];done()}]])}
-function menu(){const o=[['⚙ Cursos',years],['✏️ Editar grupo',editGroup],['👥 Añadir alumnos',addStu],['↕ Ordenar alumnos',sortStu],['↔ Ancho y letra de columnas',widths],['👁 Mostrar u ocultar columnas',cols],['📄 Exportar PDF',pdf],['🌐 Notas alumnos + Nota final (2 HTML)',notasAlumnos],['💾 Crear copia',backup],['📥 Importar grupo',importar],['♻ Restaurar copia',importar]];
+modal(`<h3>${DAYS[c]}, ${HOURS[r][1]} a ${HOURS[r][2]}</h3><select id="s" style="width:100%"><option value="">Sin grupo</option>${D.groups.filter(g=>g.year==D.y).map(g=>`<option value="${g.id}" ${g.id==e.g?'selected':''}>${g.icon} ${esc(g.name)}</option>`).join('')}</select><p>Texto libre (puede ir con o sin grupo):</p><div class="row" style="justify-content:flex-start">${['Guardia','RD','PAO','Reunión','Tutoría'].map(x=>`<button onclick="$('t').value='${x}'">${x}</button>`).join('')}</div><input id="t" placeholder="Escribe lo que quieras…" value="${esc(e.t||'')}"><p>Lugar o aula (texto libre):</p><input id="l" list="lug" placeholder="Taller, Aula 12, Informática…" value="${esc(e.l||'')}"><datalist id="lug">${[...new Set(Object.values(sc).map(x=>x.l).filter(Boolean))].map(x=>`<option value="${esc(x)}">`).join('')}</datalist>`,
+[['Vaciar',()=>{delete sc[k];done()}],['Guardar',()=>{const g=$('s').value,t=$('t').value.trim(),l=$('l').value.trim();if(g||t||l)sc[k]={g,t,l};else delete sc[k];done()}]])}
+function menu(){const o=[['⚙ Cursos',years],['✏️ Editar grupo',editGroup],['👥 Añadir alumnos',addStu],['↕ Ordenar alumnos',sortStu],['✉ Correos del grupo',mails],['↔ Ancho y letra de columnas',widths],['👁 Mostrar u ocultar columnas',cols],['📄 Exportar PDF',pdf],['🌐 Notas alumnos + Nota final (2 HTML)',notasAlumnos],['💾 Crear copia',backup],['📥 Importar grupo',importar],['♻ Restaurar copia',importar]];
 modal('<h3>Opciones</h3><div id="op"></div>',[]);o.forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='display:block;width:100%;text-align:left;margin-top:6px;padding:12px';b.onclick=()=>{close_();f()};$('op').appendChild(b)})}
 function gmenu(){modal('<h3>Grupos</h3><div id="op"></div>',[]);
 const o=D.groups.map((g,i)=>[g.year==D.y?g.icon+' '+g.name:null,()=>{V=0;D.g=i;save();draw()}]).filter(x=>x[0]).concat([['🗓 Horario',()=>{V=1;draw()}],['+ Grupo',newGroup]]);
 o.forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='display:block;width:100%;text-align:left;margin-top:6px;padding:12px';b.onclick=()=>{close_();f()};$('op').appendChild(b)})}
+const EVN=['1Eva','2Eva','3Eva','Ordinaria'];const fechaTxt=k=>k.date?k.date.split('-').reverse().join('/'):'';let VC={k:'',v:null};
+const hv=(g,s,k)=>{const v=val(g,s,k);return k.w&&v!==''&&/^\s*[cp]\d/i.test(k.title)?String(Math.round(v*1000)/100):v};
+function combined(g){const o=E,it=[];let code=false;
+try{for(let e=0;e<4;e++){E=e;for(const k of g.cols[e]){if(k.type=='icon')continue;const isC=/^c[oó]digo$/i.test(k.title.trim());if(isC){if(code)continue;code=true}
+it.push({t:k.title,f:fechaTxt(k),v:g.stu.map(s=>hv(g,s,k)),c:isC})}}}finally{E=o}
+const ci=it.findIndex(x=>x.c);if(ci>0)it.unshift(it.splice(ci,1)[0]);if(it.length<2)return null;
+const text=[['Estudiante',...it.map(x=>x.t)],...g.stu.map((s,r)=>[s.name,...it.map(x=>x.v[r]),''])].map(r=>r.map(field).join(';')).join('\n')+'\n';
+return{text,fechas:it.map(x=>x.f),n:it.length}}
+function virt(g){if(E!==3||!g.stu.length||typeof genNotas!='function')return null;
+try{const cc=combined(g);if(!cc)return null;let res;if(VC.k===cc.text)res=VC.v;else{res=genNotas([{name:g.name+'.csv',text:cc.text,fechas:cc.fechas}],'datos');VC={k:cc.text,v:res}}
+const cl=res[0],al=cl.alumnos;if(!al.some(a=>a.media!==null))return null;const fm=x=>x===null||x===undefined?'-':String(x);
+const cols=cl.criterios.map(c=>({t:c,c:'#ffe8a3'})).concat([{t:'Media criterios',c:'#b8d4ff'},{t:'Media final',c:'#c3e6cb'}]);
+const vals=r=>{const a=al[r]||{n:{}};return cl.criterios.map(c=>fm((a.notas||{})[c])).concat([fm(a.b),fm(a.media)])};
+return{cols,vals,h:cols.map(x=>'<th style="border-bottom:6px solid '+x.c+'">'+esc(x.t)+'</th>').join(''),r:r=>vals(r).map((v,i)=>'<td style="background:'+cols[i].c+'">'+v+'</td>').join('')}}catch(e){return null}}
 function draw(){
 $('years').innerHTML=D.years.filter(y=>!D.off.includes(y)||y==D.y).map(y=>`<button class="${y==D.y?'on':''}" onclick="setYear('${esc(y)}')">${esc(y)}</button>`).join('');
 {const cg=D.groups[D.g];$('years').innerHTML+=`<button class="on" style="background:#00796b;color:#fff;font-size:16px" onclick="gmenu()">${V?'🗓 Horario':cg&&cg.year==D.y?cg.icon+' '+esc(cg.name):'Grupos'} ▾</button>`}
 document.querySelectorAll('#ev,.col').forEach(b=>b.style.display=V?'none':'');if(V)return horario();
 const g=G();if(!g){$('main').innerHTML='<p class="empty">Pulsa «+ Grupo» para crear una clase en este curso.</p>';return}
-const c=g.cols[E].map((k,i)=>[k,i]).filter(x=>!x[0].hidden);
-$('main').innerHTML='<table><thead><tr><th class="n">'+esc(g.name)+'</th>'+c.map(([k,i])=>`<th style="border-bottom:6px solid ${k.color}" onclick="addCol(${i})">${k.w?'x̄ ':k.sum?'∑ ':''}${esc(k.title)}${k.date?'<small>'+k.date.split('-').reverse().join('/')+'</small>':''}</th>`).join('')+'</tr></thead><tbody>'+
-g.stu.map((s,r)=>`<tr><td class="n" onclick="editStu(${r})"><b>${r+1}</b>${esc(s.name)}${s.com?' 💬':''}</td>`+c.map(([k,i])=>`<td class="${s.cm&&s.cm[k.id]?'cm':''}" style="background:${k.color}" ontouchstart="lp(${r},${i},${k.type=='icon'})" ontouchend="lpx()" ontouchmove="lpx()" onclick="if(LP){LP=0;return}cell(${r},${i})">${show(val(g,s,k)||undefined)}</td>`).join('')+'</tr>').join('')+'</tbody></table>'+(g.stu.length?'':'<p class="empty">Pulsa «☰ Más» › «Añadir alumnos» y pega tu lista, un nombre por línea.</p>')}
+const c=g.cols[E].map((k,i)=>[k,i]).filter(x=>!x[0].hidden),vc=virt(g);
+$('main').innerHTML='<table><thead><tr><th class="n">'+esc(g.name)+'</th>'+c.map(([k,i])=>`<th style="border-bottom:6px solid ${k.color}" onclick="addCol(${i})">${k.w?'x̄ ':k.sum?'∑ ':''}${esc(k.title)}${k.date?'<small>'+k.date.split('-').reverse().join('/')+'</small>':''}</th>`).join('')+(vc?vc.h:'')+'</tr></thead><tbody>'+
+g.stu.map((s,r)=>`<tr><td class="n" onclick="editStu(${r})"><b>${r+1}</b>${esc(s.name)}${s.com?' 💬':''}</td>`+c.map(([k,i])=>`<td class="${s.cm&&s.cm[k.id]?'cm':''}" style="background:${k.color}" ontouchstart="lp(${r},${i},${k.type=='icon'})" ontouchend="lpx()" ontouchmove="lpx()" onclick="if(LP){LP=0;return}cell(${r},${i})">${show(val(g,s,k)||undefined)}</td>`).join('')+(vc?vc.r(r):'')+'</tr>').join('')+'</tbody></table>'+(vc?'<p class="empty" style="font-size:13px">Criterios y medias calculados con las columnas de todas las evaluaciones, según su nomenclatura (T, C, P + criterio; S. para subir nota).</p>':'')+(g.stu.length?'':'<p class="empty">Pulsa «☰ Más» › «Añadir alumnos» y pega tu lista, un nombre por línea.</p>')}
 function setYear(y){D.y=y;pick();save();draw()}
 function years(){modal('<h3>Cursos</h3>'+D.years.map((y,i)=>`<div class="row"><b style="flex:1">${esc(y)}${y==D.y?' (actual)':''}</b><button onclick="tog(${i})">${D.off.includes(y)?'Mostrar':'Ocultar'}</button></div>`).join('')+'<input id="a" placeholder="Nuevo curso: 2027/2028">',
 [['Solo el actual',()=>{D.off=D.years.filter(y=>y!=D.y);done()}],['Añadir curso',()=>{const y=$('a').value.trim().replace(/'/g,'');if(!y||D.years.includes(y))return toast('Escribe un curso nuevo');D.years.push(y);D.y=y;pick();done()}]])}
@@ -121,27 +136,51 @@ function newGroup(){modal('<h3>Nuevo grupo</h3><input id="a" placeholder="2 TEC 
 function editGroup(){const g=G();if(!g)return newGroup();modal(`<h3>Grupo</h3><input id="a" value="${esc(g.name)}">${picker(g.icon)}`,[['Borrar grupo',()=>sure('¿Borrar el grupo '+g.name+' con todas sus notas?',()=>{D.groups.splice(D.g,1);pick()})],['Guardar',()=>{g.name=$('a').value.trim()||g.name;g.icon=IC;done()}]])}
 function addStu(){if(!G())return newGroup();modal('<h3>Añadir alumnos</h3><textarea id="a" rows="10" placeholder="Apellidos, Nombre (uno por línea)"></textarea>',[['Añadir',()=>{$('a').value.split('\n').map(x=>x.trim()).filter(x=>x).forEach(n=>G().stu.push({name:n,v:{}}));done()}]])}
 function editStu(r){const s=G().stu,move=d=>{const j=r+d;if(j<0||j>=s.length)return;[s[r],s[j]]=[s[j],s[r]];done()};
-modal(`<h3>Alumno</h3><input id="a" value="${esc(s[r].name)}"><textarea id="o" rows="4" placeholder="Comentario">${esc(s[r].com||'')}</textarea>`,[['Subir',()=>move(-1)],['Bajar',()=>move(1)],['Borrar',()=>sure('¿Borrar a '+s[r].name+' y sus notas?',()=>s.splice(r,1))],['Guardar',()=>{s[r].name=$('a').value.trim()||s[r].name;s[r].com=$('o').value.trim();done()}]])}
+modal(`<h3>Alumno</h3><input id="a" value="${esc(s[r].name)}"><input id="em" type="email" placeholder="Correo del alumno" value="${esc(s[r].mail||'')}"><textarea id="o" rows="4" placeholder="Comentario">${esc(s[r].com||'')}</textarea>`,[['Subir',()=>move(-1)],['Bajar',()=>move(1)],['Borrar',()=>sure('¿Borrar a '+s[r].name+' y sus notas?',()=>s.splice(r,1))],['Guardar',()=>{s[r].name=$('a').value.trim()||s[r].name;s[r].com=$('o').value.trim();s[r].mail=$('em').value.trim();done()}]])}
 function newCol(){if(!G())return newGroup();const b=(t,f)=>[t,()=>{close_();f()}];
 modal('<h3>Otra columna</h3>',[b('Suma',()=>suma()),b('Media',()=>media()),b('Iconos',()=>addCol(undefined,'icon'))])}
 function suma(i){const c=G().cols[E],k=i>=0?c[i]:null,src=c.filter(x=>!x.w&&!x.sum&&x.type!='icon');if(!src.length)return toast('Crea antes las columnas de notas');
 modal(`<h3>Columna de suma</h3><input id="t" placeholder="Título" value="${esc(k?k.title:'Suma')}">`+src.map((x,n)=>`<label style="display:block;padding:8px 0"><input type="checkbox" id="s${n}" style="width:auto;margin:0 8px 0 0" ${k&&k.sum.includes(x.id)?'checked':''}>${esc(x.title)}</label>`).join(''),
 [['Guardar suma',()=>{const sum=src.filter((x,n)=>$('s'+n).checked).map(x=>x.id);if(!sum.length)return toast('Marca alguna columna');
 const o={title:$('t').value.trim()||'Suma',sum};if(k)Object.assign(k,o);else c.push({id:uid(),color:'#fff176',...o});done()}]])}
-function dup(i){const c=G().cols[E],k=c[i];
-if(k.w||k.sum){cp(i,0);return}
-modal(`<h3>Duplicar «${esc(k.title)}»</h3>`,[['Sin notas',()=>cp(i,0)],['Con notas',()=>cp(i,1)]])}
+function first(n){const p=n.split(',');return (p[1]||p[0]).trim()}
+function msgNota(g,s,k){const v=val(g,s,k),vt=v===''?'sin nota todavía':v=='positivo'?'Positivo':v=='negativo'?'Negativo':v,c=s.cm&&s.cm[k.id],f=fechaTxt(k);
+return{subject:g.name+' · '+k.title+(f?' ('+f+')':''),body:'Hola '+first(s.name)+',\n\nNota de «'+k.title+'»'+(f?' ('+f+')':'')+': '+vt+'\n'+(c?'\nComentario: '+c+'\n':'')+'\nUn saludo.'}}
+function sendMail(to,m){if(window.Android&&Android.sendMail)Android.sendMail(to,m.subject,m.body);else location.href='mailto:'+to+'?subject='+encodeURIComponent(m.subject)+'&body='+encodeURIComponent(m.body)}
+function mailNota(g,s,k){if(!s.mail)return toast('Este alumno no tiene correo');sendMail(s.mail,msgNota(g,s,k))}
+function mailOne(r,i,b){const g=G();mailNota(g,g.stu[r],g.cols[E][i]);b.textContent='✓';b.dataset.done=1}
+function mailList(i){const g=G(),k=g.cols[E][i];modal('<h3>Enviar «'+esc(k.title)+'»</h3><p>Se abre un borrador por alumno con su nota y su comentario.</p>'+g.stu.map((s,r)=>`<div style="display:flex;justify-content:space-between;align-items:center;margin:4px 0"><span>${esc(s.name)}${s.mail?'':' ⚠ sin correo'}</span><button class="mo" ${s.mail?'':'disabled'} onclick="mailOne(${r},${i},this)">✉</button></div>`).join(''),
+[['Abrir el siguiente',()=>{const b=[...document.querySelectorAll('.mo')].find(x=>!x.disabled&&!x.dataset.done);if(b)b.click();else toast('Ya están todos')}]])}
+function mails(){const g=G();if(!g)return;const n=g.stu.filter(s=>s.mail).length;
+modal('<h3>Correos del grupo</h3><p>Pega un correo por línea, en el orden de la lista, o «Apellidos, Nombre correo» en cada línea. '+n+' de '+g.stu.length+' alumnos tienen correo.</p><textarea id="a" rows="10"></textarea>',[['Asignar',()=>{
+const norm=x=>x.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9 ]/g,' ').split(' ').filter(Boolean).sort().join(' ');
+const L=$('a').value.split('\n').map(x=>x.trim()).filter(Boolean);let ok=0,bad=0;
+L.forEach((l,ix)=>{const m=l.match(/[^\s,;<>"']+@[^\s,;<>"']+\.[^\s,;<>"']+/);if(!m){bad++;return}const rest=l.replace(m[0],' ').replace(/[<>;"]/g,' ').trim();let s=null;
+if(rest){const key=norm(rest);s=g.stu.find(x=>norm(x.name)===key)||g.stu.find(x=>{const a=norm(x.name).split(' '),b=key.split(' ');return b.every(w=>a.includes(w))||a.every(w=>b.includes(w))})}else s=g.stu[ix];
+if(s){s.mail=m[0];ok++}else bad++});done();toast(ok+' correos asignados'+(bad?', '+bad+' sin asignar':''))}]])}
+function dup(i){const g=G(),k=g.cols[E][i];
+modal(`<h3>Duplicar «${esc(k.title)}»</h3><p>Copiar a otra evaluación:</p><select id="ev2" style="width:100%;font-size:16px;padding:8px">${EVN.map((n,e)=>e==E?'':`<option value="${e}">${n}</option>`).join('')}</select><label style="display:block;padding:8px 0"><input type="checkbox" id="al" style="width:auto;margin:0 8px 0 0">Copiar todas las columnas de esta evaluación</label><label style="display:block"><input type="checkbox" id="nt" style="width:auto;margin:0 8px 0 0">Con notas y comentarios</label>`,
+[['Duplicar aquí',()=>cp(i,$('nt').checked?1:0)],['Copiar a esa evaluación',()=>copyTo(i)]])}
+function copyTo(i){const g=G(),src=g.cols[E],d=+$('ev2').value,notes=$('nt').checked,idx=$('al').checked?src.map((_,j)=>j):[i],map={};
+const cl=idx.map(j=>{const n=JSON.parse(JSON.stringify(src[j]));n.id=uid();n.hidden=false;map[src[j].id]=n.id;return n});
+cl.forEach(n=>{if(n.w){const w={};for(const id in n.w)if(map[id])w[map[id]]=n.w[id];n.w=w}if(n.sum)n.sum=n.sum.map(id=>map[id]).filter(Boolean)});
+const keep=cl.filter(n=>!(n.w&&!Object.keys(n.w).length)&&!(n.sum&&!n.sum.length));
+if(!keep.length)return toast('Las columnas calculadas se copian junto con sus columnas: marca «todas»');
+g.cols[d].push(...keep);
+if(notes)g.stu.forEach(s=>{for(const o in map){if(s.v[o]!==undefined)s.v[map[o]]=s.v[o];if(s.cm&&s.cm[o]){s.cm=s.cm||{};s.cm[map[o]]=s.cm[o]}}});
+done();toast(keep.length+' columna(s) copiadas a '+EVN[d])}
 function cp(i,notes){const g=G(),c=g.cols[E],k=c[i],n=JSON.parse(JSON.stringify(k));n.id=uid();n.title=k.title+' (copia)';n.hidden=false;c.splice(i+1,0,n);
 if(notes)g.stu.forEach(s=>{if(s.v[k.id]!==undefined)s.v[n.id]=s.v[k.id];if(s.cm&&s.cm[k.id])s.cm[n.id]=s.cm[k.id]});done();toast('Columna duplicada'+(notes?' con notas':''))}
 function addCol(i,type){if(!G())return newGroup();const c=G().cols[E],k=c[i];let color=k?k.color:COL[c.length%COL.length];
-const b=[['Guardar',()=>{const t=$('a').value.trim();if(!t)return toast('Escribe un título');const date=$('dt')?$('dt').value:'';if(k){k.title=t;k.color=color;k.date=date}else c.push({id:uid(),title:t,color,type,date});done()}]];
-if(k&&(k.w||k.sum))b.splice(0,1,['Cambiar cálculo',()=>k.w?media(i):suma(i)],['Guardar',()=>{k.title=$('a').value.trim()||k.title;k.color=color;done()}]);
-const mv=d=>{const j=i+d;if(j<0||j>=c.length)return;[c[i],c[j]]=[c[j],c[i]];done()};
-if(k)b.unshift(['Duplicar',()=>dup(i)],['Ocultar',()=>{k.hidden=true;done()}],['◀ Mover',()=>mv(-1)],['Mover ▶',()=>mv(1)],['Borrar',()=>sure('¿Borrar la columna '+k.title+' y sus notas?',()=>c.splice(i,1))]);
-modal(`<h3>${k?'Editar':'Nueva'} columna</h3><input id="a" placeholder="Título" value="${esc(k?k.title:'')}"><label>Fecha (subtítulo)</label><input type="date" id="dt" value="${k&&k.date||''}"><div class="sw">${COL.map(x=>`<i data-c="${x}" class="${x==color?'on':''}" style="background:${x};border:1px solid #777"></i>`).join('')}</div>`,b);
+const b=[['Guardar',()=>{const t=$('a').value.trim();if(!t)return toast('Escribe un título');const date=$('dt')?$('dt').value:'';if(k){k.title=t;k.color=color;k.date=date;applyPos()}else c.push({id:uid(),title:t,color,type,date});done()}]];
+if(k&&(k.w||k.sum))b.splice(0,1,['Cambiar cálculo',()=>k.w?media(i):suma(i)],['Guardar',()=>{k.title=$('a').value.trim()||k.title;k.color=color;applyPos();done()}]);
+const mvTo=p=>{p=Math.max(0,Math.min(c.length-1,p));if(p===i)return done();c.splice(i,1);c.splice(p,0,k);done()},mv=d=>mvTo(i+d);
+const applyPos=()=>{const p=$('pos');if(!p||!k)return;const n=Math.max(1,Math.min(c.length,parseInt(p.value)||i+1))-1;if(n!==i){c.splice(i,1);c.splice(n,0,k)}};
+if(k)b.unshift(['✉ Enviar a todos',()=>mailList(i)],['Duplicar',()=>dup(i)],['Ocultar',()=>{k.hidden=true;done()}],['⏮ Al inicio',()=>mvTo(0)],['◀ Mover',()=>mv(-1)],['Mover ▶',()=>mv(1)],['Al final ⏭',()=>mvTo(c.length-1)],['Borrar',()=>sure('¿Borrar la columna '+k.title+' y sus notas?',()=>c.splice(i,1))]);
+modal(`<h3>${k?'Editar':'Nueva'} columna</h3><input id="a" placeholder="Título" value="${esc(k?k.title:'')}"><label>Fecha (subtítulo)</label><input type="date" id="dt" value="${k&&k.date||''}">${k?`<label>Posición (1 a ${c.length}, contando las ocultas)</label><input id="pos" type="number" min="1" max="${c.length}" inputmode="numeric" value="${i+1}">`:''}<div class="sw">${COL.map(x=>`<i data-c="${x}" class="${x==color?'on':''}" style="background:${x};border:1px solid #777"></i>`).join('')}</div>`,b);
 document.querySelectorAll('.sw i').forEach(e=>e.onclick=()=>{color=e.dataset.c;document.querySelectorAll('.sw i').forEach(o=>o.className=o==e?'on':'')})}
 let LP=0,LT;function lp(r,i,ic){if(!ic)return;LT=setTimeout(()=>{LP=1;com(r,i)},550)}function lpx(){clearTimeout(LT)}
-function com(r,i){const s=G().stu[r],k=G().cols[E][i];modal(`<h3>${esc(s.name)}</h3><p>${esc(k.title)}</p><textarea id="o" rows="4" placeholder="Comentario de esta nota">${esc(s.cm&&s.cm[k.id]||'')}</textarea>`,[['Guardar',()=>{setCom(s,k);done()}]])}
+function com(r,i){const s=G().stu[r],k=G().cols[E][i];modal(`<h3>${esc(s.name)}</h3><p>${esc(k.title)}</p><textarea id="o" rows="4" placeholder="Comentario de esta nota">${esc(s.cm&&s.cm[k.id]||'')}</textarea>`,[['Guardar',()=>{setCom(s,k);done()}],['✉ Enviar',()=>{setCom(s,k);save();mailNota(G(),s,k)}]])}
 function setCom(s,k){const c=$('o').value.trim();if(c)(s.cm=s.cm||{})[k.id]=c;else if(s.cm)delete s.cm[k.id]}
 function cell(r,i){const g=G(),s=g.stu[r],k=g.cols[E][i],old=s.v[k.id]??'';
 if(k.type=='icon'){if(old==='')s.v[k.id]='positivo';else if(old=='positivo')s.v[k.id]='negativo';else delete s.v[k.id];save();return draw()}
@@ -152,13 +191,13 @@ const put=v=>{if(v==='')delete s.v[k.id];else s.v[k.id]=v;save();draw()};
 const read=()=>{setCom(s,k);const v=$('a').value.trim().replace(',','.');if(v===''){put(/tivo$/.test(old)?old:'');return true}
 if(!/^\d+(\.\d+)?$/.test(v)||+v>3000){toast('Escribe un número de 0 a 3000');return false}put(v);return true};
 modal(`<h3>${esc(s.name)}</h3><p>${esc(k.title)}</p><input id="a" inputmode="decimal" autofocus placeholder="Número de 0 a 3000" value="${/tivo$/.test(old)?'':esc(old)}"><textarea id="o" rows="2" placeholder="Comentario de esta nota (no sale en el CSV)">${esc(s.cm&&s.cm[k.id]||'')}</textarea>`,
-[['Vaciar',()=>{put('');close_()}],['Guardar',()=>{if(read())close_()}],['Siguiente',()=>{if(read())next()}]]);
+[['Vaciar',()=>{put('');close_()}],['Guardar',()=>{if(read())close_()}],['Siguiente',()=>{if(read())next()}],['✉ Enviar',()=>{if(read())mailNota(g,s,k)}]]);
 $('a').onkeydown=e=>{if(e.key=='Enter'&&read())next()};setTimeout(()=>{$('a').focus();$('a').select()},60)}
 function sortStu(){if(!G())return;const by=n=>{const key=s=>{const p=s.name.split(',');return n&&p[1]?p[1].trim()+' '+p[0]:s.name};G().stu.sort((x,y)=>key(x).localeCompare(key(y),'es'));done()};
 modal('<h3>Ordenar alumnos</h3><p>Escribe los nombres como «Apellidos, Nombre».</p>',[['Por apellidos',()=>by(0)],['Por nombre',()=>by(1)]])}
 const field=x=>{x=String(x);return /[;"\r\n]/.test(x)?'"'+x.replace(/"/g,'""')+'"':x};
 const evn=e=>e>2?'Ord':(e+1);
-function toCsv(g,e=E){const c=g.cols[e],o=E;E=e;const r=[['Estudiante',...c.map(k=>k.title)],...g.stu.map(s=>[s.name,...c.map(k=>val(g,s,k)),''])].map(r=>r.map(field).join(';')).join('\n')+'\n';E=o;return r}
+function toCsv(g,e=E,html){const c=g.cols[e],o=E;E=e;const r=[['Estudiante',...c.map(k=>k.title)],...g.stu.map(s=>[s.name,...c.map(k=>html?hv(g,s,k):val(g,s,k)),''])].map(r=>r.map(field).join(';')).join('\n')+'\n';E=o;return r}
 function parse(t){const R=[[]];let f='',q=false;t=t.replace(/^\ufeff/,'').replace(/\r/g,'');
 for(let i=0;i<t.length;i++){const c=t[i];if(q){if(c=='"'){if(t[i+1]=='"'){f+='"';i++}else q=false}else f+=c}else if(c=='"'&&f==='')q=true;else if(c==';'){R[R.length-1].push(f);f=''}else if(c=='\n'){R[R.length-1].push(f);f='';R.push([])}else f+=c}
 R[R.length-1].push(f);return R.filter(r=>r.some(x=>x!==''))}
@@ -167,10 +206,10 @@ const base=g.name.replace(/[^\wáéíóúñ-]+/gi,'_')+'_'+evn(e);let n=base,i=2
 function csv(){const f=zipFiles();if(!Object.keys(f).length)return toast('No hay grupos en este curso');
 const dir='Curso_'+D.y.replace(/[^\w-]+/g,'-');if(window.Android)Android.saveZip(dir,JSON.stringify(f));else toast('Exportación disponible en la app')}
 function pdf(){const g=G();if(!g||!g.stu.length)return toast('No hay alumnos que exportar');
-const c=g.cols[E].filter(k=>!k.hidden),en=['1ª evaluación','2ª evaluación','3ª evaluación','Evaluación ordinaria'];
-const d={title:g.name+' · '+en[E]+' · Curso '+D.y,cols:c.map(k=>({t:k.title,d:k.date?k.date.split('-').reverse().join('/'):'',c:k.color})),rows:g.stu.map((s,r)=>({n:(r+1)+'  '+s.name,v:c.map(k=>String(val(g,s,k)))}))};
+const vp=virt(g),c=g.cols[E].filter(k=>!k.hidden),en=['1ª evaluación','2ª evaluación','3ª evaluación','Evaluación ordinaria'];
+const d={title:g.name+' · '+en[E]+' · Curso '+D.y,cols:c.map(k=>({t:k.title,d:k.date?k.date.split('-').reverse().join('/'):'',c:k.color})).concat(vp?vp.cols.map(x=>({t:x.t,d:'',c:x.c})):[]),rows:g.stu.map((s,r)=>({n:(r+1)+'  '+s.name,v:c.map(k=>String(val(g,s,k))).concat(vp?vp.vals(r):[])}))};
 if(window.Android)Android.savePdf((g.name+'_'+evn(E)).replace(/[^\wáéíóúñ-]+/gi,'_')+'.pdf',JSON.stringify(d));else toast('Exportación disponible en la app')}
-async function notasAlumnos(){const f=[];D.groups.filter(g=>g.year==D.y).forEach(g=>{if(g.cols[E]&&g.cols[E].length&&g.stu.length)f.push({name:g.name+'.csv',text:toCsv(g,E)})});
+async function notasAlumnos(){const f=[];D.groups.filter(g=>g.year==D.y).forEach(g=>{if(!g.stu.length)return;if(E==3){const cc=combined(g);if(cc)f.push({name:g.name+'.csv',text:cc.text,fechas:cc.fechas});return}if(g.cols[E]&&g.cols[E].length)f.push({name:g.name+'.csv',text:toCsv(g,E,1),fechas:g.cols[E].map(fechaTxt)})});
 if(!f.length)return toast('No hay grupos con columnas en esta evaluación');
 try{const pub=await genNotas(f,true),priv=await genNotas(f,false);
 if(window.Android)Android.saveFiles(JSON.stringify([{n:'Notas_Alumnos.html',t:'text/html',x:pub},{n:'Nota_final.html',t:'text/html',x:priv}]));else toast('Disponible en la app')}catch(e){toast('No se pudo generar el archivo')}}
@@ -816,7 +855,7 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
         infAbrirImpresion(Array.prototype.slice.call(infQ('inf-out').querySelectorAll('.informe')));
     }
 `;
-        async function generarYDescargar(files, publico) {
+        function generarYDescargar(files, publico) {
             let tabsHTML = "";
             let tablesHTML = "";
             let statsAll = [];
@@ -848,6 +887,7 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
                     });
                 }
 
+                cols.forEach((c, idx) => { c.fecha = (file.fechas && file.fechas[idx]) || ''; });
                 // Criterios detectados y qué columnas de cada tipo cuentan en cada uno
                 let todosCriterios = [];
                 cols.forEach(c => c.criterios.forEach(k => { if (todosCriterios.indexOf(k) === -1) todosCriterios.push(k); }));
@@ -979,16 +1019,20 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
                     let extrasTotal = 0;   // suma de juegos extra (solo informativo)
                     colsExtra.forEach(ix => { extrasTotal += numVal(stu.cols[ix]); });
                     let mediaCrit = null;
+                    let baseCrit = null;
                     if (grupos.length > 0) {
                         tablesHTML += '<h3>Nota por criterio de evaluación</h3>\n';
+                        tablesHTML += '<p class="leyenda">Toca un criterio para ver las notas con las que se calcula su media.</p>\n';
                         tablesHTML += '<div class="tabla-wrap"><table class="t-grande"><thead><tr><th>Criterio</th><th>Tareas</th><th>Pruebas</th><th>Proyectos</th><th>NOTA CRITERIO</th></tr></thead><tbody>\n';
                         grupos.forEach(g => {
                             let medias = [];
-                            let fila = '<tr><td class="crit-nombre">' + esc(g.k) + '</td>';
+                            let det = '';
+                            let fila = '<tr class="crit-row" onclick="this.nextElementSibling.classList.toggle(\'abierto\')"><td class="crit-nombre">' + esc(g.k) + '</td>';
                             ['T', 'C', 'P'].forEach(tp => {
                                 if (g[tp].length) {
                                     const ng = notaGrupo(stu, g[tp], maxGrupo[g.k][tp]);
                                     medias.push(ng.pct); (detCrit[g.k] = detCrit[g.k] || {})[tp] = ng.pct;
+                                    det += '<div class="det-tipo"><b>' + NOMBRE_TIPO[tp] + '</b> · ' + fmt(ng.pct) + ' (Σ ' + fmt(ng.sum) + ' de ' + fmt(ng.max) + ')<br>' + g[tp].map(ix => '<span class="det-chip"><i>' + esc(cols[ix].header) + (cols[ix].fecha ? ' · ' + esc(cols[ix].fecha) : '') + '</i> <b>' + celdaNota(stu.cols[ix]) + '</b></span>').join('') + '</div>';
                                     fila += '<td class="num"><b>' + fmt(ng.pct) + '</b> <span class="sub">Σ ' + fmt(ng.sum) + '</span></td>';
                                 } else {
                                     fila += '<td class="num"><span class="vacio">—</span></td>';
@@ -998,9 +1042,11 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
                             notasCriterio[g.k] = nota;
                             fila += '<td class="num nota-crit">' + (nota === null ? '—' : fmt(nota)) + '</td></tr>\n';
                             tablesHTML += fila;
+                            tablesHTML += '<tr class="det-row"><td colspan="5">' + det + '<div class="det-f">Nota del criterio: media de ' + medias.length + ' valor/es (' + medias.map(m => fmt(m)).join(' · ') + ')</div></td></tr>\n';
                         });
                         const validas = grupos.map(g => notasCriterio[g.k]).filter(v => v !== null);
                         mediaCrit = validas.length ? validas.reduce((x, y) => x + y, 0) / validas.length : null;
+                        baseCrit = mediaCrit;
                         // Subir nota: se suman los puntos de las columnas S (1 punto = +10 sobre 100), máximo 100
                         let puntosSubir = 0;
                         colsSubir.forEach(ix => { puntosSubir += numVal(stu.cols[ix]); });
@@ -1036,12 +1082,12 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
                     const colsDetalle = [];
                     cols.forEach((c, idx) => { if (idx > 0 && ordenTipo[c.tipo] !== undefined) colsDetalle.push(idx); });
                     colsDetalle.sort((x, y) => (ordenTipo[cols[x].tipo] - ordenTipo[cols[y].tipo]) || (x - y));
-                    if (colsDetalle.length > 0) {
+                    if (colsDetalle.length > 0 && grupos.length === 0) {
                         tablesHTML += '<h3>Detalle de actividades</h3>\n';
                         tablesHTML += '<p class="leyenda">Cada recuadro es una actividad (tarea, prueba o proyecto) con los puntos obtenidos. «—» significa sin nota (cuenta como 0).</p>\n';
                         tablesHTML += '<div class="act-grid">';
                         colsDetalle.forEach(ix => {
-                            tablesHTML += '<div class="act"><div class="act-h" style="background-color:' + COLOR_TIPO[cols[ix].tipo] + ';"><span class="act-t">' + cols[ix].tipo + '</span> ' + esc(cols[ix].header) + '</div><div class="act-v">' + celdaNota(stu.cols[ix]) + '</div></div>';
+                            tablesHTML += '<div class="act"><div class="act-h" style="background-color:' + COLOR_TIPO[cols[ix].tipo] + ';"><span class="act-t">' + cols[ix].tipo + '</span> ' + esc(cols[ix].header) + (cols[ix].fecha ? '<br><small>' + esc(cols[ix].fecha) + '</small>' : '') + '</div><div class="act-v">' + celdaNota(stu.cols[ix]) + '</div></div>';
                         });
                         if (colsExtra.length > 0) tablesHTML += '<div class="act act-extra"><div class="act-h" style="background-color:' + COLOR_TIPO.E + ';">⭐ JUEGOS EXTRA (total)</div><div class="act-v">' + fmt(extrasTotal) + '</div></div>';
                         tablesHTML += '</div>\n';
@@ -1050,7 +1096,7 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
                     const r2 = (v) => v === null ? null : Math.round(v * 100) / 100;
                     let notasRed = {};
                     Object.keys(notasCriterio).forEach(k => { notasRed[k] = r2(notasCriterio[k]); });
-                    statsClase.push({ n: encodedName, c: String(stu.cols[0]).trim(), media: r2(mediaCrit), notas: notasRed });
+                    statsClase.push({ n: encodedName, c: String(stu.cols[0]).trim(), media: r2(mediaCrit), b: r2(baseCrit), notas: notasRed });
                     let detRed = {};
                     Object.keys(detCrit).forEach(k => { detRed[k] = ['T', 'C', 'P'].map(tp => (detCrit[k][tp] === undefined ? null : r2(detCrit[k][tp]))); });
                     infoClase.push({ n: encodedName, c: String(stu.cols[0]).trim(), m: r2(mediaCrit), k: notasRed, d: detRed });
@@ -1061,6 +1107,7 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
                 tablesHTML += '</div>\n';
             }
 
+            if (publico === 'datos') return statsAll;
             const statsJSON = JSON.stringify(statsAll).replace(/</g, '\u003c');
             const infJSON = JSON.stringify(publico ? [] : infAll).replace(/</g, '\u003c');
             const finalHTML = `<!DOCTYPE html>
@@ -1124,6 +1171,14 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
   .vacio { color: #999; font-weight: normal; }
   .fila-tipo td { font-weight: bold; }
   .fila-sum td { background: #f1f3f5; }
+  .crit-row { cursor: pointer; }
+  .crit-row td.crit-nombre::after { content: ' ▾'; color: #6c757d; }
+  .det-row { display: none; }
+  .det-row.abierto { display: table-row; }
+  .det-row td { background: #f8f9fa !important; text-align: left; padding: 8px 10px; }
+  .det-tipo { margin: 4px 0; }
+  .det-chip { display: inline-block; border: 1px solid #ced4da; border-radius: 6px; padding: 2px 8px; margin: 2px 4px 2px 0; background: #fff; font-size: .9em; }
+  .det-f { margin-top: 6px; color: #6c757d; font-size: .85em; }
   .fila-media td { background: #e7f1ff; font-weight: bold; }
   .fila-crit td { background: #fff3cd; font-weight: bold; }
   .badge { background: #0056b3; color: white; border-radius: 12px; padding: 2px 10px; font-size: 14px; margin-left: 8px; }
