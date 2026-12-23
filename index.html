@@ -78,7 +78,7 @@ const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;',
 const G=()=>{const g=D.groups[D.g];return g&&g.year==D.y?g:undefined};
 function val(g,s,k){if(k.sum){let t=0,n=0;g.cols[E].forEach(c=>{const v=s.v[c.id];if(k.sum.includes(c.id)&&v!==undefined&&!/tivo$/.test(v)){t+=+v;n++}});return n?String(Math.round(t*100)/100):''}
 if(!k.w)return s.v[k.id]??'';let t=0,p=0;g.cols[E].forEach(c=>{const f=k.w[c.id];if(!f)return;const v=val(g,s,c);const n=v===''||/tivo$/.test(v)?null:+v;
-if(n===null&&!k.zero)return;t+=(n||0)/f.max*10*f.p;p+=f.p});return p?String(Math.round(t/p*100)/100):''}
+if(n===null&&!k.zero)return;t+=(n||0)/f.max*10*f.p;p+=f.p});return p?String(Math.round(t/p*100*(k.o100?10:1))/100):''}
 function toast(x){$('t').textContent=x;$('t').style.display='block';clearTimeout(toast.h);toast.h=setTimeout(()=>$('t').style.display='none',2000)}
 function save(msg){const t=JSON.stringify(D);let ok=true;try{0}catch(e){ok=false}
 if(window.Android)ok=Android.save(t);if(!ok)toast('No se ha podido guardar');else if(msg)toast('Datos guardados')}
@@ -100,17 +100,17 @@ function gmenu(){modal('<h3>Grupos</h3><div id="op"></div>',[]);
 const o=D.groups.map((g,i)=>[g.year==D.y?g.icon+' '+g.name:null,()=>{V=0;D.g=i;save();draw()}]).filter(x=>x[0]).concat([['🗓 Horario',()=>{V=1;draw()}],['+ Grupo',newGroup]]);
 o.forEach(([t,f])=>{const b=document.createElement('button');b.textContent=t;b.style.cssText='display:block;width:100%;text-align:left;margin-top:6px;padding:12px';b.onclick=()=>{close_();f()};$('op').appendChild(b)})}
 const EVN=['1Eva','2Eva','3Eva','Ordinaria'];const fechaTxt=k=>k.date?k.date.split('-').reverse().join('/'):'';let VC={k:'',v:null};
-const hv=(g,s,k)=>{const v=val(g,s,k);return k.w&&v!==''&&/^\s*[cp]\d/i.test(k.title)?String(Math.round(v*1000)/100):v};
+const hv=(g,s,k)=>val(g,s,k);
 function combined(g){const o=E,it=[];let code=false;
 try{for(let e=0;e<4;e++){E=e;for(const k of g.cols[e]){if(k.type=='icon')continue;const isC=/^c[oó]digo$/i.test(k.title.trim());if(isC){if(code)continue;code=true}
-it.push({t:k.title,f:fechaTxt(k),v:g.stu.map(s=>hv(g,s,k)),c:isC,id:k.id})}}}finally{E=o}
+it.push({t:k.title,f:fechaTxt(k),v:g.stu.map(s=>hv(g,s,k)),c:isC,id:k.id,w:!!k.w})}}}finally{E=o}
 const ci=it.findIndex(x=>x.c);if(ci>0)it.unshift(it.splice(ci,1)[0]);if(it.length<2)return null;
 const text=[['Estudiante',...it.map(x=>x.t)],...g.stu.map((s,r)=>[s.name,...it.map(x=>x.v[r]),''])].map(r=>r.map(field).join(';')).join('\n')+'\n';
 const coms={};g.stu.forEach(s=>{if(!s.cm)return;it.forEach((x,j)=>{if(x.id&&s.cm[x.id])(coms[s.name]=coms[s.name]||{})[j]=s.cm[x.id]})});
-return{text,fechas:it.map(x=>x.f),n:it.length,coms}}
+return{text,fechas:it.map(x=>x.f),n:it.length,coms,fijas:it.map(x=>x.w)}}
 const comsOf=(g,e)=>{const o={};g.stu.forEach(s=>{if(!s.cm)return;g.cols[e].forEach((k,j)=>{if(s.cm[k.id])(o[s.name]=o[s.name]||{})[j]=s.cm[k.id]})});return o};
 function virt(g){if(E!==3||!g.stu.length||typeof genNotas!='function')return null;
-try{const cc=combined(g);if(!cc)return null;let res;if(VC.k===cc.text)res=VC.v;else{res=genNotas([{name:g.name+'.csv',text:cc.text,fechas:cc.fechas}],'datos');VC={k:cc.text,v:res}}
+try{const cc=combined(g);if(!cc)return null;let res;if(VC.k===cc.text)res=VC.v;else{res=genNotas([{name:g.name+'.csv',text:cc.text,fechas:cc.fechas,fijas:cc.fijas}],'datos');VC={k:cc.text,v:res}}
 const cl=res[0],al=cl.alumnos;if(!al.some(a=>a.media!==null))return null;const fm=x=>x===null||x===undefined?'-':String(x);
 const cols=cl.criterios.map(c=>({t:c,c:'#ffe8a3'})).concat([{t:'Media criterios',c:'#b8d4ff'},{t:'Media final',c:'#c3e6cb'}]);
 const vals=r=>{const a=al[r]||{n:{}};return cl.criterios.map(c=>fm((a.notas||{})[c])).concat([fm(a.b),fm(a.media)])};
@@ -130,9 +130,9 @@ function tog(i){const y=D.years[i];if(y==D.y)return toast('El curso actual no se
 function cols(){const g=G();if(!g)return;const c=g.cols[E];modal('<h3>Columnas visibles</h3><p>Desmarca las que quieras ocultar.</p>'+c.map((k,i)=>`<label style="display:block;padding:8px 0"><input type="checkbox" id="h${i}" style="width:auto;margin:0 8px 0 0" ${k.hidden?'':'checked'}>${esc(k.title)}</label>`).join(''),
 [['Marcar todas',()=>c.forEach((k,i)=>$('h'+i).checked=true)],['Desmarcar todas',()=>c.forEach((k,i)=>$('h'+i).checked=false)],['Aplicar',()=>{c.forEach((k,i)=>k.hidden=!$('h'+i).checked);done()}]])}
 function media(i){if(!G())return newGroup();const c=G().cols[E],k=i>=0?c[i]:null,src=c.filter(x=>!x.w&&x.type!='icon');if(!src.length)return toast('Crea antes las columnas de notas');
-modal(`<h3>Columna de media</h3><input id="t" placeholder="Título" value="${esc(k?k.title:'Media')}"><p>Pon el % de cada columna y su nota máxima. La media sale sobre 10.</p>`+src.map((x,n)=>`<div style="display:flex;gap:6px;align-items:center"><span style="flex:1">${esc(x.title)}</span><input style="width:70px" inputmode="decimal" id="p${n}" placeholder="%" value="${k&&k.w[x.id]?k.w[x.id].p:''}"><input style="width:70px" inputmode="decimal" id="x${n}" value="${k&&k.w[x.id]?k.w[x.id].max:10}"></div>`).join('')+`<label><input type="checkbox" id="z" style="width:auto" ${k&&k.zero?'checked':''}> Las casillas vacías cuentan como 0</label>`,
+modal(`<h3>Columna de media</h3><input id="t" placeholder="Título" value="${esc(k?k.title:'Media')}"><p>Pon el % de cada columna y su nota máxima. El resultado sale sobre 10, o sobre 100 si lo eliges abajo.</p>`+src.map((x,n)=>`<div style="display:flex;gap:6px;align-items:center"><span style="flex:1">${esc(x.title)}</span><input style="width:70px" inputmode="decimal" id="p${n}" placeholder="%" value="${k&&k.w[x.id]?k.w[x.id].p:''}"><input style="width:70px" inputmode="decimal" id="x${n}" value="${k&&k.w[x.id]?k.w[x.id].max:10}"></div>`).join('')+`<p>Resultado de la media:</p><select id="o" style="width:100%;font-size:16px;padding:8px"><option value="10">Sobre 10</option><option value="100" ${k&&k.o100?'selected':''}>Sobre 100 (porcentaje)</option></select><label><input type="checkbox" id="z" style="width:auto" ${k&&k.zero?'checked':''}> Las casillas vacías cuentan como 0</label>`,
 [['Guardar media',()=>{const w={};src.forEach((x,n)=>{const p=parseFloat($('p'+n).value.replace(',','.')),m=parseFloat($('x'+n).value.replace(',','.'));if(p>0&&m>0)w[x.id]={p,max:m}});if(!Object.keys(w).length)return toast('Pon al menos un %');
-const o={title:$('t').value.trim()||'Media',w,zero:$('z').checked};if(k)Object.assign(k,o);else c.push({id:uid(),color:'#ffffff',...o});done()}]])}
+const o={title:$('t').value.trim()||'Media',w,zero:$('z').checked,o100:$('o').value=='100'};if(k)Object.assign(k,o);else c.push({id:uid(),color:'#ffffff',...o});done()}]])}
 function newGroup(){modal('<h3>Nuevo grupo</h3><input id="a" placeholder="2 TEC A">'+picker(),[['Crear',()=>{const n=$('a').value.trim();if(!n)return;D.groups.push({name:n,year:D.y,id:uid(),icon:IC,stu:[],cols:[[],[],[],[]]});D.g=D.groups.length-1;done()}]])}
 function editGroup(){const g=G();if(!g)return newGroup();modal(`<h3>Grupo</h3><input id="a" value="${esc(g.name)}">${picker(g.icon)}`,[['Borrar grupo',()=>sure('¿Borrar el grupo '+g.name+' con todas sus notas?',()=>{D.groups.splice(D.g,1);pick()})],['Guardar',()=>{g.name=$('a').value.trim()||g.name;g.icon=IC;done()}]])}
 function addStu(){if(!G())return newGroup();modal('<h3>Añadir alumnos</h3><textarea id="a" rows="10" placeholder="Apellidos, Nombre (uno por línea)"></textarea>',[['Añadir',()=>{$('a').value.split('\n').map(x=>x.trim()).filter(x=>x).forEach(n=>G().stu.push({name:n,v:{}}));done()}]])}
@@ -211,7 +211,7 @@ function pdf(){const g=G();if(!g||!g.stu.length)return toast('No hay alumnos que
 const vp=virt(g),c=g.cols[E].filter(k=>!k.hidden),en=['1ª evaluación','2ª evaluación','3ª evaluación','Evaluación ordinaria'];
 const d={title:g.name+' · '+en[E]+' · Curso '+D.y,cols:c.map(k=>({t:k.title,d:k.date?k.date.split('-').reverse().join('/'):'',c:k.color})).concat(vp?vp.cols.map(x=>({t:x.t,d:'',c:x.c})):[]),rows:g.stu.map((s,r)=>({n:(r+1)+'  '+s.name,v:c.map(k=>String(val(g,s,k))).concat(vp?vp.vals(r):[])}))};
 if(window.Android)Android.savePdf((g.name+'_'+evn(E)).replace(/[^\wáéíóúñ-]+/gi,'_')+'.pdf',JSON.stringify(d));else toast('Exportación disponible en la app')}
-async function notasAlumnos(){const f=[];D.groups.filter(g=>g.year==D.y).forEach(g=>{if(!g.stu.length)return;if(E==3){const cc=combined(g);if(cc)f.push({name:g.name+'.csv',text:cc.text,fechas:cc.fechas,coms:cc.coms});return}if(g.cols[E]&&g.cols[E].length)f.push({name:g.name+'.csv',text:toCsv(g,E,1),fechas:g.cols[E].map(fechaTxt),coms:comsOf(g,E)})});
+async function notasAlumnos(){const f=[];D.groups.filter(g=>g.year==D.y).forEach(g=>{if(!g.stu.length)return;if(E==3){const cc=combined(g);if(cc)f.push({name:g.name+'.csv',text:cc.text,fechas:cc.fechas,coms:cc.coms,fijas:cc.fijas});return}if(g.cols[E]&&g.cols[E].length)f.push({name:g.name+'.csv',text:toCsv(g,E,1),fechas:g.cols[E].map(fechaTxt),coms:comsOf(g,E),fijas:g.cols[E].map(k=>!!k.w)})});
 if(!f.length)return toast('No hay grupos con columnas en esta evaluación');
 try{const pub=await genNotas(f,true),priv=await genNotas(f,false);
 if(window.Android)Android.saveFiles(JSON.stringify([{n:'Notas_Alumnos.html',t:'text/html',x:pub},{n:'Nota_final.html',t:'text/html',x:priv}]));else toast('Disponible en la app')}catch(e){toast('No se pudo generar el archivo')}}
@@ -947,14 +947,14 @@ infBuild("1bach", "1º Bachillerato · Tecnología e Ingeniería", [
                 cols.forEach((c, idx) => {
                     if (c.tipo !== 'T' && c.tipo !== 'C' && c.tipo !== 'P') return;
                     // Pruebas (C) y proyectos (P) van sobre 100 fijo; solo las tareas (T) se comparan con el máximo de la clase
-                    if (c.tipo !== 'T') { maxCol[idx] = 100; return; }
+                    if (c.tipo !== 'T' || (file.fijas && file.fijas[idx])) { maxCol[idx] = 100; return; }
                     let m = 0;
                     parsedStudents.forEach(st => { const v = numVal(st.cols[idx]); if (v > m) m = v; });
                     maxCol[idx] = m;
                 });
                 // Máximo sumatorio de puntos de cada grupo (tipo + criterio) entre todos los alumnos
                 const maxSumaGrupo = (indices, tipo) => {
-                    if (tipo !== 'T') return 100 * indices.length;   // C y P: cada columna vale 100
+                    if (tipo !== 'T' || (file.fijas && indices.every(ix => file.fijas[ix]))) return 100 * indices.length;   // C y P: cada columna vale 100
                     let m = 0;
                     parsedStudents.forEach(st => { const sm = statsGrupo(st.cols, indices).sum; if (sm > m) m = sm; });
                     return m;
